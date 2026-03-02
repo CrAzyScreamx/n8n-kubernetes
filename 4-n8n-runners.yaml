@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n-runners
+  namespace: n8n
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      n8n-type: runner
+  template:
+    metadata:
+      labels:
+        n8n-type: runner
+    spec:
+      containers:
+      - name: n8n-runner
+        image: n8nio/runners:2.7.5
+        env:
+          - name: N8N_RUNNERS_AUTH_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: n8n-secrets
+                key: N8N_RUNNERS_AUTH_TOKEN
+          - name: N8N_RUNNERS_TASK_BROKER_URI
+            value: "http://n8n-runners:5679"
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: n8n-runners
+  namespace: n8n
+spec:
+  selector:
+    n8n-type: master
+  ports:
+  - protocol: TCP 
+    port: 5679
+    targetPort: 5679
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: n8n-runners-hpa
+  namespace: n8n
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: n8n-runners
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 50

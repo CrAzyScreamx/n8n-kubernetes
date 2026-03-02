@@ -1,0 +1,178 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: remote-storage-secrets
+  namespace: n8n
+data:
+  username: azhzdXNlcg==
+  password: Wnhhc3F3MTI=
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: n8n-storage
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+---
+# Persistent Volume and Claim for N8N Pods
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: n8n-pv
+  namespace: n8n
+  labels:
+    volume: n8n
+spec:
+  capacity:
+    storage: 3Gi
+  accessModes:
+    - ReadWriteMany
+  storageClassName: n8n-storage
+  csi:
+    driver: smb.csi.k8s.io
+    volumeHandle: n8n-binaries-volume
+    volumeAttributes:
+      source: "//10.0.0.45/k8s_share/n8n/binaries" # Change to a different remote path
+    nodeStageSecretRef:
+      name: remote-storage-secrets
+      namespace: n8n
+  mountOptions:
+    - dir_mode=0777
+    - file_mode=0777
+    - uid=1000
+    - gid=1000
+    - mfsymlinks
+    - nobrl
+    - cache=strict
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - node01
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: n8n-pvc
+  namespace: n8n
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 3Gi
+  storageClassName: n8n-storage
+  selector:
+    matchLabels:
+      volume: n8n
+---
+# Persistent Volume and Claim for PostgreSQL Pods
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-pv
+  namespace: n8n
+  labels:
+    volume: postgres
+spec:
+  capacity:
+    storage: 3Gi
+  accessModes:
+    - ReadWriteMany
+  storageClassName: n8n-storage
+  csi:
+    driver: smb.csi.k8s.io
+    volumeHandle: postgres-data-volume
+    volumeAttributes:
+      source: "//10.0.0.45/k8s_share/postgres" # Change to a different remote path
+    nodeStageSecretRef:
+      name: remote-storage-secrets
+      namespace: n8n
+  mountOptions:
+    - uid=70
+    - gid=70
+    - dir_mode=0700
+    - file_mode=0600
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - node01
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: n8n
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 3Gi
+  storageClassName: n8n-storage
+  selector:
+    matchLabels:
+      volume: postgres
+---
+# Persistent Volume and Claim for WAHA
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: waha-pv
+  namespace: n8n
+  labels:
+    volume: waha
+spec:
+  capacity:
+    storage: 3Gi
+  accessModes:
+    - ReadWriteMany
+  storageClassName: n8n-storage
+  csi:
+    driver: smb.csi.k8s.io
+    volumeHandle: waha-binaries-volume
+    volumeAttributes:
+      source: "//10.0.0.45/k8s_share/waha" #  Change to a different remote path
+    nodeStageSecretRef:
+      name: remote-storage-secrets
+      namespace: n8n
+  mountOptions:
+    - dir_mode=0777
+    - file_mode=0666
+    - uid=0
+    - gid=0
+    - mfsymlinks
+    - nobrl
+    - cache=strict
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - node01
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: waha-pvc
+  namespace: n8n
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 3Gi
+  storageClassName: n8n-storage
+  selector:
+    matchLabels:
+      volume: waha
+---

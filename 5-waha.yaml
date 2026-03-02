@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: waha-config
+  namespace: n8n
+data:
+  WAHA_SWAGGER_ENABLED: "true"
+  WAHA_DEFAULT_ENGINE: "WEBJS"
+
+  # Custom Dashboard
+  WAHA_DASHBOARD_ENABLED: "true"
+
+  # Sessions
+  WHATSAPP_START_SESSION: "default"
+  WHATSAPP_RESTART_ALL_SESSIONS: "true"
+
+  # Logging
+  WAHA_LOG_FORMAT: "json"
+  WAHA_LOG_LEVEL: "info"
+  WAHA_PRINT_QR: "false"
+
+  # Media Storage
+  WAHA_MEDIA_STORAGE: "LOCAL"
+  WHATSAPP_FILES_LIFETIME: "0"
+  WHATSAPP_FILES_FOLDER: /app/.media
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: waha-secrets
+  namespace: n8n
+data:
+  WAHA_API_KEY: dC5yOCFUUVE5VnFU
+  WAHA_DASHBOARD_USERNAME: YWRtaW4=
+  WAHA_DASHBOARD_PASSWORD: Y2E1Y2Q0MDQ0ZjRjNDUwMmFmYWZhMjJmZGEyOGY4YTU=
+  WHATSAPP_SWAGGER_USERNAME: YWRtaW4=
+  WHATSAPP_SWAGGER_PASSWORD: Y2E1Y2Q0MDQ0ZjRjNDUwMmFmYWZhMjJmZGEyOGY4YTU=
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waha-service
+  namespace: n8n
+spec:
+  selector:
+    app: waha
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: 3000
+  type: NodePort
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: waha
+  namespace: n8n
+  labels:
+    app: waha
+spec:
+  containers:
+    - name: waha
+      image: ghcr.io/crazyscreamx/waha-custom:latest
+      ports:
+        - containerPort: 3000
+      resources:
+        limits:
+          memory: "4Gi"
+          cpu: "2000m"
+      envFrom:
+        - configMapRef:
+            name: waha-config
+        - secretRef:
+            name: waha-secrets
+      volumeMounts:
+        - name: waha-storage
+          mountPath: /app/.media
+          subPath: media
+        - name: waha-storage
+          mountPath: /app/.sessions
+          subPath: sessions
+  volumes:
+    - name: waha-storage
+      persistentVolumeClaim:
+        claimName: waha-pvc
